@@ -1,3 +1,5 @@
+from django.db.models import Q
+from django.core.paginator import Paginator
 from django.shortcuts import render,redirect,get_object_or_404
 from .forms import TopicForm,EntryForm
 from .models import Topic,Entry
@@ -15,15 +17,17 @@ class IndexView(LoginRequiredMixin,ListView):
     paginate_by = 6
 
     def get_queryset(self):
-        search_query = self.request.GET.get('q')
+        search_query = self.request.GET.get('q','').strip()
         queryset = Topic.objects.filter(owner=self.request.user,is_deleted=False).order_by('-date_added')
         if search_query:
-            queryset = queryset.filter(text__icontains=search_query)
+            queryset = queryset.filter(
+                Q(text__icontains=search_query) |
+                Q(entry__text__icontains=search_query,entry__is_deleted=False)).distinct()
 
         return queryset
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['search_query'] = self.request.GET.get('q','')
+        context['search_query'] = self.request.GET.get('q','').strip()
         return context
     
     

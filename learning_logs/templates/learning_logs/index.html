@@ -11,6 +11,7 @@
 </div>
 <p>我的主题</p>
 
+
 <div class="row">
     {% for topic in topics %}
       <!-- 给卡片加上 animated-card 类和初始隐藏状态 -->
@@ -53,13 +54,9 @@
     <ul class="pagination justify-content-center">
         {% if page_obj.has_previous %}
         <li class="page-item">
-            <a class="page-link" href="?page=1{% if search_query %}&q={{ search_query }}{% endif %}">« 首页</a>
-        </li>
-        <li class="page-item">
             <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}">上一页</a>
         </li>
         {% else %}
-        <li class="page-item disabled"><span class="page-link">« 首页</span></li>
         <li class="page-item disabled"><span class="page-link">上一页</span></li>
         {% endif %}
 
