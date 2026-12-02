@@ -10,6 +10,10 @@ from django.views.generic import UpdateView,DeleteView,ListView,CreateView,Detai
 from django.http import JsonResponse
 from django.db.models import Count
 from django.db.models.functions import TruncMonth
+from django.http import HttpResponse
+from django.template.loader import get_template
+from xhtml2pdf import pisa
+import io
 class IndexView(LoginRequiredMixin,ListView):
     model = Topic
     template_name = 'learning_logs/index.html'
@@ -41,7 +45,7 @@ class TopicDetailView(LoginRequiredMixin,DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['entries'] = self.object.entry_set.filter(is_deleted=False).order_by('-date_added')
+        context['entries'] = self.object.entry_set.filter(is_deleted=False,).order_by('-date_added')
         return context 
 class NewTopicView(LoginRequiredMixin, CreateView):
     model = Topic
@@ -53,17 +57,28 @@ class NewTopicView(LoginRequiredMixin, CreateView):
         form.instance.owner = self.request.user
         return super().form_valid(form)
     
-class NewEntryView(LoginRequiredMixin,CreateView):
+class NewEntryView(LoginRequiredMixin, CreateView):
     model = Entry
     form_class = EntryForm
     template_name = 'learning_logs/new_entry.html'
 
     def dispatch(self, request, *args, **kwargs):
-        self.topic = get_object_or_404(Topic,id=kwargs['topic_id'],owner=request.user)
-        return super().dispatch(request,*args,**kwargs)
-    def form_valid(self, form):
-        form.instance.topic = self.topic
-        return super().form_valid(form)
+        self.topic = get_object_or_404(Topic, id=kwargs['topic_id'], owner=request.user)
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = None  # 👈 就是这句！让系统知道还没创建对象
+        form = self.form_class(request.POST, request.FILES)
+        
+        if form.is_valid():
+            entry = form.save(commit=False)
+            entry.topic = self.topic
+            entry.save()
+            return redirect(self.get_success_url())
+        else:
+            print("表单错误原因：", form.errors)
+            # 如果表单错误，安全地返回错误信息给前端
+            return self.render_to_response(self.get_context_data(form=form))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -72,8 +87,6 @@ class NewEntryView(LoginRequiredMixin,CreateView):
 
     def get_success_url(self):
         return reverse_lazy('learning_logs:topic', kwargs={'pk': self.topic.id})
-
-
 class EditTopicView(LoginRequiredMixin,UpdateView):
     model = Topic
     form_class = TopicForm
@@ -82,7 +95,7 @@ class EditTopicView(LoginRequiredMixin,UpdateView):
 
     def get_queryset(self):
         return Topic.objects.filter(owner=self.request.user)
-class EditEntryView(LoginRequiredMixin,UpdateView):
+class EditEntryView(LoginRequiredMixin, UpdateView):
     model = Entry
     form_class = EntryForm
     template_name = 'learning_logs/edit_entry.html'
@@ -92,6 +105,14 @@ class EditEntryView(LoginRequiredMixin,UpdateView):
 
     def get_success_url(self):
         return reverse_lazy('learning_logs:topic', kwargs={'pk': self.object.topic_id})
+
+    # 👇 加上这个方法，强制让编辑视图接收文件
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if self.request.method in ('POST', 'PUT'):
+            kwargs.update({'files': self.request.FILES})
+        return kwargs
+        
 class DeleteTopicView(LoginRequiredMixin,DeleteView):
     model = Topic
     success_url = reverse_lazy('learning_logs:index')
@@ -217,3 +238,20 @@ def edit_profile(request):
     }
     # 注意这里的模板路径，必须和你的 HTML 文件位置对应
     return render(request, 'accounts/profile.html', context)
+@login_required
+def export_topic_pdf(request,topic_id):
+    topic = get_object_or_404(Topic,id=topic_id,owner=request.user,is_deleted=False)
+    entries = topic.entry_set.filter(is_deleted=False).order_by('date_added')
+    context = {
+        'topic': topic,
+        'entries': entries,
+    }
+    template_path = 'learning_logs/pdf_template.html'
+    template = get_template(template_path)
+    html = template.render(context)
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment;filename="{topic.text}_笔记.pdf"'
+    pisa_status = pisa.CreatePDF(io.BytesIO(html.encode('UTF-8')),dest=response,encoding='utf-8')
+    if pisa_status.err:
+        return HttpResponse('生成PDF 失败<pre>' + html + '</pre>')
+    return response

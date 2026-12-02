@@ -51,6 +51,6 @@ class TopicForm(forms.ModelForm):
 class EntryForm(forms.ModelForm):
     class Meta:
         model = Entry
-        fields = ['text']
+        fields = ['text','attachment']
         labels = {'text': '笔记内容'}
         widgets = {'text': CKEditorWidget()}

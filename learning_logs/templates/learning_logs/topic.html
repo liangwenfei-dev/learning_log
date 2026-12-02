@@ -11,9 +11,20 @@
     <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
         <h5 class="mb-0">笔记内容</h5>
         <a href="{% url 'learning_logs:new_entry' topic.id %}" class="btn btn-primary">添加笔记</a>
+        <a href="{% url 'learning_logs:export_topic_pdf' topic.id %}" class="btn btn-success">
+            📊导出PDF
+        </a>
     </div>
     <div class="row">
         {% for entry in entries %}
+        {% if entry.attachment %}
+            <div class="mt-2">
+                <a href="{{ entry.attachment.url }}" target="_blank" class="btn btn-sm btn-outline-info">
+                    📊 查看附件
+                </a>
+            </div>
+        {% endif %}
+
         <div class="col-md-12 mb-3">
             <div class="card">
                 <div class="card-header text-muted small">

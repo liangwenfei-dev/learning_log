@@ -9,7 +9,7 @@
           <h4 class="mb-0">添加笔记</h4>
         </div>
         <div class="card-body">
-          <form action="{% url 'learning_logs:new_entry' topic.id %}" method="post">
+          <form action="{% url 'learning_logs:new_entry' topic.id %}" method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.media }}
             {% bootstrap_form form %}

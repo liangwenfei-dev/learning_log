@@ -24,5 +24,6 @@ urlpatterns = [
     path('profile/',views.profile,name='profile'),
     path('empty_trash/',views.empty_trash,name='empty_trash'),
     path('profile_edit/', views.edit_profile, name='profile_edit'),
-    
+    # 找到你的 urlpatterns 列表，加一行
+    path('topics/<int:topic_id>/export_pdf/', views.export_topic_pdf, name='export_topic_pdf'),
 ]

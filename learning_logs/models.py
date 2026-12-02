@@ -19,6 +19,7 @@ class Entry(models.Model):
     text = models.TextField()
     date_added = models.DateTimeField(auto_now_add=True)
     is_deleted = models.BooleanField(default=False)
+    attachment = models.FileField(upload_to='attachments/',blank=True,null=True)
     
 
     class Meta:
