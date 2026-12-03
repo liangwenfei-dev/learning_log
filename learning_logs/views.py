@@ -1,4 +1,5 @@
 from django.db.models import Q
+import fitz 
 from django.core.paginator import Paginator
 from django.shortcuts import render,redirect,get_object_or_404
 from .forms import TopicForm,EntryForm
@@ -14,6 +15,13 @@ from django.http import HttpResponse
 from django.template.loader import get_template
 from xhtml2pdf import pisa
 import io
+from PIL import Image,ImageFile
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+ImageFile.MAX_IMAGE_PIXELS = 300_000_000
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+from django.core.files.base import ContentFile
+from reportlab.lib.utils import ImageReader
 class IndexView(LoginRequiredMixin,ListView):
     model = Topic
     template_name = 'learning_logs/index.html'
@@ -255,3 +263,143 @@ def export_topic_pdf(request,topic_id):
     if pisa_status.err:
         return HttpResponse('生成PDF 失败<pre>' + html + '</pre>')
     return response
+
+
+@login_required
+def split_image_to_pdf(request):
+    # 1. 如果是 GET 请求，直接返回页面
+    if request.method == 'GET':
+        return render(request, 'learning_logs/split_pdf.html')
+
+    # 2. 如果是 POST 请求
+    if request.method == 'POST':
+        image_file = request.FILES.get('image')
+        if not image_file:
+            return render(request, 'learning_logs/split_pdf.html', {'error': '请上传一张图片'})
+        
+        try:
+            # 打开图片并获取宽高
+            img = Image.open(image_file)
+            img_width, img_height = img.size
+            
+            # 计算 A4 比例并切分
+            a4_ratio = 1.414
+            slice_height = int(img_width * a4_ratio)
+            num_slices = (img_height + slice_height - 1) // slice_height
+            
+            # 准备生成 PDF
+            pdf_buffer = io.BytesIO()
+            c = canvas.Canvas(pdf_buffer, pagesize=A4)
+            a4_w, a4_h = A4
+            
+            for i in range(num_slices):
+                top = i * slice_height
+                bottom = min((i + 1) * slice_height, img_height)
+                
+                # 切割图片
+                box = (0, top, img_width, bottom)
+                slice_img = img.crop(box)
+                
+                # 当前切片的宽高
+                slice_w = img_width
+                slice_h = bottom - top
+                
+                # 保存切片为临时 PNG
+                img_temp = io.BytesIO()
+                # 如果原图不是 RGB（比如有透明通道的 PNG），转换成 RGB 才能存为 JPEG
+                if slice_img.mode in ("RGBA", "P"):
+                    slice_img = slice_img.convert("RGB")
+                slice_img.save(img_temp, format='JPEG', quality=90)
+                img_temp.seek(0)
+                
+                # 👇 核心修改：计算等比例缩放，防止变形
+                # 计算当前切片如果按 A4 宽度缩放，高度是多少
+                scaled_height = a4_w * (slice_h / slice_w)
+                
+                # 如果缩放后的高度超过了 A4 纸的高度，说明要按高度来适配
+                if scaled_height > a4_h:
+                    scaled_height = a4_h
+                    scaled_width = a4_h * (slice_w / slice_h)
+                else:
+                    scaled_width = a4_w
+                
+                # 计算居中留白的坐标
+                x = (a4_w - scaled_width) / 2
+                y = a4_h - scaled_height  # 从顶部往下画
+                
+                # 画到 PDF 上，使用计算好的缩放宽高
+                c.drawImage(ImageReader(img_temp), x, y, width=scaled_width, height=scaled_height)
+                c.showPage()
+            
+            # 保存 PDF 并返回
+            c.save()
+            pdf_buffer.seek(0)
+            
+            response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+            response['Content-Disposition'] = 'attachment; filename="打印版_A4.pdf"'
+            return response
+            
+        except Exception as e:
+            # 如果处理图片报错，把错误信息打印出来，并返回页面提示
+            print(f"====== 处理图片发生错误: {e} ======")
+            return render(request, 'learning_logs/split_pdf.html', {'error': f'处理失败：{str(e)}'})
+
+    # 3. 如果既不是 GET 也不是 POST（比如 PUT），返回个 405 错误
+    return HttpResponse("不支持的请求方法", status=405)
+@login_required
+def toolbox(request):
+    return render(request, 'learning_logs/toolbox.html')
+@login_required
+def split_pdf_file(request):
+    if request.method == 'GET':
+        # 为了简单，咱们直接在这个视图里返回和图片一样的模板，或者单独建一个模板
+        return render(request, 'learning_logs/split_pdf_file.html')
+
+    if request.method == 'POST':
+        pdf_file = request.FILES.get('pdf_file')
+        if not pdf_file:
+            return render(request, 'learning_logs/split_pdf_file.html', {'error': '请上传一个 PDF 文件'})
+        
+        try:
+            # 1. 把上传的文件读入内存
+            pdf_bytes = pdf_file.read()
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            
+            # 2. 创建一个新的空白 PDF 用于存放切割后的页面
+            out_doc = fitz.open()
+            
+            # 3. 遍历原 PDF 的每一页
+            for page_num in range(len(doc)):
+                page = doc.load_page(page_num)
+                rect = page.rect
+                width, height = rect.width, rect.height
+                
+                # 判断是不是 A3 比例（横向较宽）
+                if width > height:
+                    # A3 横版，对半切
+                    # 左半边
+                    left_rect = fitz.Rect(0, 0, width / 2, height)
+                    page_left = out_doc.new_page(width=width/2, height=height)
+                    page_left.show_pdf_page(page_left.rect, doc, page_num, clip=left_rect)
+                    
+                    # 右半边
+                    right_rect = fitz.Rect(width / 2, 0, width, height)
+                    page_right = out_doc.new_page(width=width/2, height=height)
+                    page_right.show_pdf_page(page_right.rect, doc, page_num, clip=right_rect)
+                else:
+                    # 如果不是 A3，直接原样复制过去
+                    out_doc.insert_pdf(doc, from_page=page_num, to_page=page_num)
+            
+            # 4. 保存为新的 PDF 字节流
+            out_bytes = out_doc.write()
+            
+            # 5. 返回下载
+            response = HttpResponse(out_bytes, content_type='application/pdf')
+            response['Content-Disposition'] = 'attachment; filename="切分后的A4试卷.pdf"'
+            return response
+            
+        except Exception as e:
+            print(f"====== PDF 切割发生错误: {e} ======")
+            return render(request, 'learning_logs/split_pdf_file.html', {'error': f'处理失败：{str(e)}'})
+            
+    return HttpResponse("不支持的请求方法", status=405)

@@ -1,0 +1,25 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">📋长图切A4 打印工具</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传老师发的微信长霍图,系统自动帮你按A4比例切割,生成可直接打印的PDF.</p>
+            {% if error %}
+                <div class="alert alert-danger">{{ error}}</div>
+            {% endif %}
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="image" class="form-label">选择图片文件:</label>
+                    <input class="form-control" type="file" id="image" name="image" accept="image/*"required>
+                </div>
+                <button type="submit" class="btn btn-success">⚡ 一键切割并下载 PDF</button>
+            </form>
+                
+        </div>
+    </div>
+</div>
+{% endblock content %}

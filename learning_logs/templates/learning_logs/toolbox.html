@@ -1,0 +1,39 @@
+{% extends "learning_logs/base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">🧰 我的实用工具箱</h2>
+    <div class="row">
+        <!-- 卡片1：长图切A4 -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📋 长图切 A4 工具</h5>
+                    <p class="card-text text-muted">自动把微信长截图、手机长图切成 A4 比例，方便家用打印机直接打印。</p>
+                    <a href="{% url 'learning_logs:split_pdf' %}" class="btn btn-primary">去使用</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 卡片2：PDF切A4（新加的） -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📄 PDF 试卷切 A4</h5>
+                    <p class="card-text text-muted">把老师发的 A3 横版 PDF 试卷自动对半切开，生成 A4 打印版。</p>
+                    <a href="{% url 'learning_logs:split_pdf_file' %}" class="btn btn-success">去使用</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 卡片3：更多工具开发中 -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm h-100 bg-light">
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <p class="text-muted mb-0">更多工具开发中...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}

@@ -1,0 +1,24 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-success text-white">
+            <h4 class="mb-0">📄 PDF 试卷切 A4 工具</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传 A3 横版的 PDF 试卷，系统会自动将它从中间切开，生成适合家用 A4 打印机打印的 PDF。</p>
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="pdf_file" class="form-label">选择 PDF 文件:</label>
+                    <input class="form-control" type="file" id="pdf_file" name="pdf_file" accept=".pdf" required>
+                </div>
+                <button type="submit" class="btn btn-success">⚡ 一键切分并下载 PDF</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}
