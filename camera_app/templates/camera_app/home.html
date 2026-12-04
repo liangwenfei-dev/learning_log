@@ -1,0 +1,28 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5 text-center">
+    <h1>📷年轻人的拍照工具箱</h1>
+    <p class="lead">搞定证件照、玩转拍立得、一键切九宫格。</p>
+    <div class="row mt-5">
+        <!--占位卡片，下一期填代码-->
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h3>最美证件照</h3>
+                <a href="{% url 'camera_app:id_photo' %}" class="btn btn-primary mt-2">去制件</a>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h3>复古拍立得</h3>
+                <p>开发中...</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h3>朋友圈九宫格</h3>
+                <p>开发中...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

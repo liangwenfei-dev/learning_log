@@ -1,0 +1,28 @@
+{% extends "learning_logs/base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">📸 最美证件照制作</h4>
+        </div>
+        <div class="card-body">
+            <p>上传一张正面照（建议背景干净），我们帮你自动裁成一寸照并排版。</p>
+            
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+
+            <!-- 👇 注意这里：必须有 enctype 和 method="post" -->
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">选择照片：</label>
+                    <input class="form-control" type="file" name="photo" accept="image/*" required>
+                </div>
+                <button type="submit" class="btn btn-primary">⚡ 生成证件照</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

@@ -1,0 +1,8 @@
+from django.urls import path
+from . import views
+
+app_name = 'camera_app'
+urlpatterns = [
+    path('id_photo/', views.id_photo, name='id_photo'),
+    path('', views.camera_home, name='home'),
+]

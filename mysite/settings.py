@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'learning_logs',
     'accounts',
     'django_bootstrap5',
+    'camera_app',
     'ckeditor',
 ]
 

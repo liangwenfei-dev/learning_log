@@ -21,6 +21,7 @@ from django.conf.urls.static import static
 
 
 urlpatterns = [
+    path('camera/', include('camera_app.urls')),
     path('admin/', admin.site.urls),
     path('accounts/',include('accounts.urls')),
     path('', include('learning_logs.urls')),
