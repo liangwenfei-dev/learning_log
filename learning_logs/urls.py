@@ -28,5 +28,6 @@ urlpatterns = [
     path('topics/<int:topic_id>/export_pdf/', views.export_topic_pdf, name='export_topic_pdf'),
     path('tools/split_pdf/',views.split_image_to_pdf,name='split_pdf'),
     path('tools/', views.toolbox, name='toolbox'),
+    path('tools/convert_to_pdf/', views.convert_to_pdf, name='convert_to_pdf'),
     path('tools/split_pdf_file/', views.split_pdf_file, name='split_pdf_file')
 ]

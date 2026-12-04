@@ -14,7 +14,8 @@
                 {% csrf_token %}
                 <div class="mb-3">
                     <label for="image" class="form-label">选择图片文件:</label>
-                    <input class="form-control" type="file" id="image" name="image" accept="image/*"required>
+        
+                    <input class="form-control" type="file" id="image" name="image" accept="image/*" required>
                 </div>
                 <button type="submit" class="btn btn-success">⚡ 一键切割并下载 PDF</button>
             </form>

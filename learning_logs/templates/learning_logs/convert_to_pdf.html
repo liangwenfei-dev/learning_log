@@ -1,0 +1,24 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-info text-white">
+            <h4 class="mb-0">📄 文档转打印版 PDF</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传老师发的 Word、Excel 或 PPT 文件，系统直接原汁原味帮你转成 PDF，格式绝对不乱。</p>
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="document" class="form-label">选择 Office 文件:</label>
+                    <input class="form-control" type="file" id="document" name="document" accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx" required>
+                </div>
+                <button type="submit" class="btn btn-info text-white">⚡ 一键转换并下载 PDF</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

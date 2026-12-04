@@ -1,10 +1,12 @@
 from django.db.models import Q
 import fitz 
+from pathlib import Path
 from django.core.paginator import Paginator
 from django.shortcuts import render,redirect,get_object_or_404
 from .forms import TopicForm,EntryForm
 from .models import Topic,Entry
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import csrf_exempt
 from django.urls import reverse_lazy
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import UpdateView,DeleteView,ListView,CreateView,DetailView
@@ -22,6 +24,9 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import A4
 from django.core.files.base import ContentFile
 from reportlab.lib.utils import ImageReader
+import subprocess
+import tempfile
+import os
 class IndexView(LoginRequiredMixin,ListView):
     model = Topic
     template_name = 'learning_logs/index.html'
@@ -266,6 +271,7 @@ def export_topic_pdf(request,topic_id):
 
 
 @login_required
+@csrf_exempt
 def split_image_to_pdf(request):
     # 1. 如果是 GET 请求，直接返回页面
     if request.method == 'GET':
@@ -278,61 +284,49 @@ def split_image_to_pdf(request):
             return render(request, 'learning_logs/split_pdf.html', {'error': '请上传一张图片'})
         
         try:
-            # 打开图片并获取宽高
             img = Image.open(image_file)
-            img_width, img_height = img.size
             
-            # 计算 A4 比例并切分
+            # 1. 极限缩图，保证上传秒传
+            max_width = 1000  # 👈 改到 1000
+            if img.width > max_width:
+                ratio = max_width / img.width
+                new_height = int(img.height * ratio)
+                img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
+            
+            img_width, img_height = img.size
             a4_ratio = 1.414
             slice_height = int(img_width * a4_ratio)
             num_slices = (img_height + slice_height - 1) // slice_height
             
-            # 准备生成 PDF
-            pdf_buffer = io.BytesIO()
-            c = canvas.Canvas(pdf_buffer, pagesize=A4)
-            a4_w, a4_h = A4
+            images_list = []
             
             for i in range(num_slices):
                 top = i * slice_height
                 bottom = min((i + 1) * slice_height, img_height)
                 
-                # 切割图片
                 box = (0, top, img_width, bottom)
                 slice_img = img.crop(box)
                 
-                # 当前切片的宽高
-                slice_w = img_width
-                slice_h = bottom - top
-                
-                # 保存切片为临时 PNG
-                img_temp = io.BytesIO()
-                # 如果原图不是 RGB（比如有透明通道的 PNG），转换成 RGB 才能存为 JPEG
                 if slice_img.mode in ("RGBA", "P"):
                     slice_img = slice_img.convert("RGB")
-                slice_img.save(img_temp, format='JPEG', quality=90)
-                img_temp.seek(0)
                 
-                # 👇 核心修改：计算等比例缩放，防止变形
-                # 计算当前切片如果按 A4 宽度缩放，高度是多少
-                scaled_height = a4_w * (slice_h / slice_w)
-                
-                # 如果缩放后的高度超过了 A4 纸的高度，说明要按高度来适配
-                if scaled_height > a4_h:
-                    scaled_height = a4_h
-                    scaled_width = a4_h * (slice_w / slice_h)
-                else:
-                    scaled_width = a4_w
-                
-                # 计算居中留白的坐标
-                x = (a4_w - scaled_width) / 2
-                y = a4_h - scaled_height  # 从顶部往下画
-                
-                # 画到 PDF 上，使用计算好的缩放宽高
-                c.drawImage(ImageReader(img_temp), x, y, width=scaled_width, height=scaled_height)
-                c.showPage()
+                # 补白
+                if slice_img.height < slice_height:
+                    new_img = Image.new("RGB", (img_width, slice_height), (255, 255, 255))
+                    new_img.paste(slice_img, (0, 0))
+                    slice_img = new_img
+
+                images_list.append(slice_img)
             
-            # 保存 PDF 并返回
-            c.save()
+            # 2. 极速打包 PDF，质量 80
+            pdf_buffer = io.BytesIO()
+            images_list[0].save(
+                pdf_buffer, 
+                format="PDF", 
+                save_all=True, 
+                append_images=images_list[1:],
+                resolution=100  # 👈 设置 100 DPI，体积骤降
+            )
             pdf_buffer.seek(0)
             
             response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
@@ -340,10 +334,8 @@ def split_image_to_pdf(request):
             return response
             
         except Exception as e:
-            # 如果处理图片报错，把错误信息打印出来，并返回页面提示
             print(f"====== 处理图片发生错误: {e} ======")
             return render(request, 'learning_logs/split_pdf.html', {'error': f'处理失败：{str(e)}'})
-
     # 3. 如果既不是 GET 也不是 POST（比如 PUT），返回个 405 错误
     return HttpResponse("不支持的请求方法", status=405)
 @login_required
@@ -401,5 +393,64 @@ def split_pdf_file(request):
         except Exception as e:
             print(f"====== PDF 切割发生错误: {e} ======")
             return render(request, 'learning_logs/split_pdf_file.html', {'error': f'处理失败：{str(e)}'})
+            
+    return HttpResponse("不支持的请求方法", status=405)
+@login_required
+
+def convert_to_pdf(request):
+    if request.method == 'GET':
+        return render(request, 'learning_logs/convert_to_pdf.html')
+
+    if request.method == 'POST':
+        file = request.FILES.get('document')
+        if not file:
+            return render(request, 'learning_logs/convert_to_pdf.html', {'error': '请上传文件'})
+
+        ext = os.path.splitext(file.name)[1].lower()
+        if ext not in ['.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']:
+            return render(request, 'learning_logs/convert_to_pdf.html', {'error': '只支持 Office 格式文件'})
+
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                # 1. 存文件（安全文件名）
+                safe_name = "input" + ext
+                input_path = os.path.join(temp_dir, safe_name)
+                with open(input_path, 'wb+') as destination:
+                    for chunk in file.chunks():
+                        destination.write(chunk)
+
+                # 2. 调用 LibreOffice 转换
+                soffice_path = r"C:\Program Files\LibreOffice\program\soffice.exe"
+                
+                # 👇 核心修复：生成独立的用户配置路径，避免多开冲突
+                profile_dir = os.path.join(temp_dir, "lo_profile")
+                profile_url = Path(profile_dir).resolve().as_uri()
+
+                subprocess.run([
+                    soffice_path, 
+                    f"-env:UserInstallation={profile_url}",  # 👈 必须有这个参数
+                    '--headless', 
+                    '--convert-to', 'pdf', 
+                    '--outdir', temp_dir, 
+                    input_path
+                ], check=True)
+
+                # 3. 读取返回
+                pdf_filename = os.path.splitext(file.name)[0] + '.pdf'
+                pdf_path = os.path.join(temp_dir, 'input.pdf')
+                
+                if os.path.exists(pdf_path):
+                    with open(pdf_path, 'rb') as pdf_file:
+                        response = HttpResponse(pdf_file.read(), content_type='application/pdf')
+                        # 这里为了防中文文件名下载报错，做个简单的 URL 编码处理
+                        from urllib.parse import quote
+                        response['Content-Disposition'] = f"attachment; filename*=UTF-8''{quote(pdf_filename)}"
+                        return response
+                else:
+                    raise Exception("转换失败，未生成 PDF")
+
+        except Exception as e:
+            print(f"====== 文档转换报错: {e} ======")
+            return render(request, 'learning_logs/convert_to_pdf.html', {'error': f'转换失败: {str(e)}'})
             
     return HttpResponse("不支持的请求方法", status=405)
