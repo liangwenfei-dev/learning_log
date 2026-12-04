@@ -16,11 +16,33 @@
             <!-- 👇 注意这里：必须有 enctype 和 method="post" -->
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
-                <div class="mb-3">
-                    <label class="form-label">选择照片：</label>
+                <div class="mb-4">
+                    <label class="form-label fw-bold">1. 上传您的照片：</label>
                     <input class="form-control" type="file" name="photo" accept="image/*" required>
                 </div>
-                <button type="submit" class="btn btn-primary">⚡ 生成证件照</button>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">2. 选择背景颜色：</label>
+                    <div class="d-flex gap-3">
+                    <!-- 白色 -->
+                    <div class="flex-fill">
+                        <input type="radio" class="btn-check" name="bg_color" id="bg_white" value="white" checked>
+                        <label class="btn btn-outline-secondary w-100 py-2" for="bg_white">⚪ 白色</label>
+                    </div>
+                    <!-- 蓝色 -->
+                    <div class="flex-fill">
+                        <input type="radio" class="btn-check" name="bg_color" id="bg_blue" value="blue">
+                        <label class="btn btn-outline-primary w-100 py-2" for="bg_blue">🔵 蓝色</label>
+                    </div>
+                    <!-- 红色 -->
+                    <div class="flex-fill">
+                        <input type="radio" class="btn-check" name="bg_color" id="bg_red" value="red">
+                        <label class="btn btn-outline-danger w-100 py-2" for="bg_red">🔴 红色</label>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">⚡ 立即生成并下载 PDF</button>
             </form>
         </div>
     </div>
