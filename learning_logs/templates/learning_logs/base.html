@@ -73,7 +73,17 @@
                         <a class="nav-link" href="{% url 'learning_logs:toolbox' %}">🧰工具箱</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'camera_app:home' %}">📷照相馆</a>
+                        <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">📷 照相馆</a>
+                        <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
+                            <li><a class="dropdown-item" href="{% url 'camera_app:id_photo' %}">📸 最美证件照</a></li>
+                            <li><a class="dropdown-item" href="{% url 'camera_app:polaroid' %}">🎞️ 复古拍立得</a></li>
+                            <li><a class="dropdown-item" href="{% url 'camera_app:grid9' %}">🧩 朋友圈九宫格</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'camera_app:sketch' %}">🎨 艺术素描</a></li>
+                            <li><a class="dropdown-item" href="{% url 'camera_app:gif_maker' %}">🎞️ 动态 GIF</a></li>
+                        </ul>
+                    </li>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'learning_logs:trash' %}">♻️回收站</a>
