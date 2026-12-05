@@ -8,3 +8,4 @@ topic_covers/
 .vscode/
 .env
 staticfiles/
+.env

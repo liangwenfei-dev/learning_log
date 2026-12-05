@@ -43,6 +43,16 @@
             color: #212529;
         }
     </style>
+    <!-- PWA 魔法代码 -->
+<link rel="manifest" href="{% static 'manifest.json' %}">
+<meta name="theme-color" content="#4a90d9">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register("{% static 'sw.js' %}");
+    });
+  }
+</script>
 </head>
 <body data-bs-theme="light">
     <nav class="navbar navbar-expand-md mb-4 border">

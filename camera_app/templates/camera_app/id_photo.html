@@ -10,6 +10,9 @@
             <p class="text-muted">上传一张正面照（建议背景干净），我们帮你自动抠图换底色、裁切并排版。</p>
             
             {% if error %}
+            {% if ai_error_msg %}
+                <div class="alert alert-warning">⚠️ {{ ai_error_msg }}</div>
+            {% endif %}
                 <div class="alert alert-danger">{{ error }}</div>
             {% endif %}
 
