@@ -5,7 +5,8 @@ app_name = 'learning_logs'
 
 urlpatterns = [
     # 主页（显示所有主题）
-    path('', views.IndexView.as_view(), name='index'),
+    path('', views.index, name='index'),
+    path('notes/', views.MyNotesView.as_view(), name='my_notes'),
     # 详情页（显示某个主题的具体笔记）
     path('topics/<int:pk>/', views.TopicDetailView.as_view(), name='topic'),
     path('new_topic/',views.NewTopicView.as_view(),name='new_topic'),

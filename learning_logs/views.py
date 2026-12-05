@@ -27,9 +27,12 @@ from reportlab.lib.utils import ImageReader
 import subprocess
 import tempfile
 import os
-class IndexView(LoginRequiredMixin,ListView):
+@login_required
+def index(request):
+    return render(request, 'learning_logs/index.html')
+class MyNotesView(LoginRequiredMixin,ListView):
     model = Topic
-    template_name = 'learning_logs/index.html'
+    template_name = 'learning_logs/my_notes.html'
     context_object_name = 'topics'
     paginate_by = 6
 
@@ -270,62 +273,59 @@ def export_topic_pdf(request,topic_id):
     return response
 
 
+
+
 @login_required
-@csrf_exempt
 def split_image_to_pdf(request):
-    # 1. 如果是 GET 请求，直接返回页面
     if request.method == 'GET':
         return render(request, 'learning_logs/split_pdf.html')
 
-    # 2. 如果是 POST 请求
     if request.method == 'POST':
         image_file = request.FILES.get('image')
         if not image_file:
             return render(request, 'learning_logs/split_pdf.html', {'error': '请上传一张图片'})
         
         try:
+            # 1. 打开图片
             img = Image.open(image_file)
-            
-            # 1. 极限缩图，保证上传秒传
-            max_width = 1000  # 👈 改到 1000
-            if img.width > max_width:
-                ratio = max_width / img.width
-                new_height = int(img.height * ratio)
-                img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
-            
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+                
             img_width, img_height = img.size
+            
+            # 2. 计算切片
             a4_ratio = 1.414
             slice_height = int(img_width * a4_ratio)
             num_slices = (img_height + slice_height - 1) // slice_height
             
             images_list = []
             
+            # 3. 循环切片并补白底
             for i in range(num_slices):
                 top = i * slice_height
                 bottom = min((i + 1) * slice_height, img_height)
                 
+                # 切割图片
                 box = (0, top, img_width, bottom)
                 slice_img = img.crop(box)
                 
-                if slice_img.mode in ("RGBA", "P"):
-                    slice_img = slice_img.convert("RGB")
-                
-                # 补白
+                # 👇 如果最后一块高度不够，千万别拉伸，直接给它垫一张 A4 比例的白纸
                 if slice_img.height < slice_height:
-                    new_img = Image.new("RGB", (img_width, slice_height), (255, 255, 255))
-                    new_img.paste(slice_img, (0, 0))
-                    slice_img = new_img
-
+                    new_paper = Image.new("RGB", (img_width, slice_height), (255, 255, 255))
+                    # 把切下来的图放在白纸最上面，下面自然留白
+                    new_paper.paste(slice_img, (0, 0))
+                    slice_img = new_paper
+                
                 images_list.append(slice_img)
             
-            # 2. 极速打包 PDF，质量 80
+            # 4. 直接把图片列表打包成 PDF
             pdf_buffer = io.BytesIO()
             images_list[0].save(
                 pdf_buffer, 
                 format="PDF", 
                 save_all=True, 
                 append_images=images_list[1:],
-                resolution=100  # 👈 设置 100 DPI，体积骤降
+                resolution=150
             )
             pdf_buffer.seek(0)
             
@@ -336,7 +336,7 @@ def split_image_to_pdf(request):
         except Exception as e:
             print(f"====== 处理图片发生错误: {e} ======")
             return render(request, 'learning_logs/split_pdf.html', {'error': f'处理失败：{str(e)}'})
-    # 3. 如果既不是 GET 也不是 POST（比如 PUT），返回个 405 错误
+
     return HttpResponse("不支持的请求方法", status=405)
 @login_required
 def toolbox(request):
