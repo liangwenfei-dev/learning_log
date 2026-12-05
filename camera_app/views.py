@@ -9,6 +9,8 @@ import zipfile
 from io import BytesIO
 import cv2
 import numpy as np
+import math
+import random
 
 @login_required
 def camera_home(request):
@@ -318,3 +320,79 @@ def sketch(request):
             return render(request, 'camera_app/sketch.html', {'error': f'处理失败：{str(e)}'})
 
     return render(request, 'camera_app/sketch.html')
+@login_required
+def gif_maker(request):
+    if request.method == 'POST':
+        photo_file = request.FILES.get('photo')
+        if not photo_file:
+            return render(request, 'camera_app/gif_maker.html', {'error': '请上传照片'})
+            
+        try:
+            # 1. 打开图片并裁剪成 4:3 比例，限制最大宽度防止 GIF 太大
+            img = Image.open(photo_file)
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+                
+            # 限制一下尺寸，GIF 不能太大，否则发微信会卡
+            img = ImageOps.fit(img, (800, 600), Image.Resampling.LANCZOS)
+            
+            frames = []
+            num_frames = 20  # 总共生成 20 帧
+            
+            # 2. 循环生成每一帧
+            for i in range(num_frames):
+                # 利用正弦函数产生平滑的来回晃动感 (0 到 2π)
+                progress = math.sin(i * (2 * math.pi / num_frames))
+                
+                # 镜头微微放大和偏移
+                scale = 1.05 + (progress * 0.03)  # 缩放比例在 1.02 - 1.08 之间变动
+                offset_x = int(progress * 10)     # 左右晃动
+                offset_y = int(progress * -5)     # 上下晃动
+                
+                # 重新裁剪并缩放，产生推拉镜头感
+                frame_img = img.copy()
+                
+                # 这里我们为了实现推拉，直接改变 crop 的框
+                w, h = frame_img.size
+                new_w, new_h = int(w / scale), int(h / scale)
+                left = (w - new_w) // 2 + offset_x
+                top = (h - new_h) // 2 + offset_y
+                
+                # 确保不越界
+                left = max(0, min(left, w - new_w))
+                top = max(0, min(top, h - new_h))
+                
+                frame_img = frame_img.crop((left, top, left + new_w, top + new_h))
+                frame_img = frame_img.resize((800, 600), Image.Resampling.LANCZOS)
+                
+                # 加一点复古噪点（可选，增加胶片感）
+                # draw = ImageDraw.Draw(frame_img)
+                # for _ in range(500):
+                #     x = random.randint(0, 799)
+                #     y = random.randint(0, 599)
+                #     draw.point((x, y), fill=(255, 255, 255))
+                
+                frames.append(frame_img)
+                
+            # 3. 把帧序列保存为 GIF
+            gif_buffer = io.BytesIO()
+            # 第一帧保存，并把后面的帧全部加上去
+            frames[0].save(
+                gif_buffer, 
+                format='GIF', 
+                save_all=True, 
+                append_images=frames[1:], 
+                duration=50,  # 每帧停留 50 毫秒
+                loop=0        # 无限循环
+            )
+            gif_buffer.seek(0)
+            
+            response = HttpResponse(gif_buffer.getvalue(), content_type='image/gif')
+            response['Content-Disposition'] = 'attachment; filename="动态相片.gif"'
+            return response
+
+        except Exception as e:
+            print(f"====== GIF 处理失败：{e} ======")
+            return render(request, 'camera_app/gif_maker.html', {'error': f'处理失败：{str(e)}'})
+
+    return render(request, 'camera_app/gif_maker.html')

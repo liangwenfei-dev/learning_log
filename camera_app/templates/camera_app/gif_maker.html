@@ -1,0 +1,26 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-info text-white">
+            <h4 class="mb-0">🎞️ 照片变动态 GIF</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传一张照片，我们为你生成带有轻微呼吸感、镜头推拉的动态 GIF。</p>
+            
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label fw-bold">上传您的照片：</label>
+                    <input class="form-control" type="file" name="photo" accept="image/*" required>
+                </div>
+                <button type="submit" class="btn btn-info text-white w-100 py-2 fw-bold">⚡ 一键生成动态图</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

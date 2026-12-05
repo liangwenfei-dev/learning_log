@@ -8,4 +8,5 @@ urlpatterns = [
     path('polaroid/', views.polaroid, name='polaroid'),
     path('grid9/', views.grid9, name='grid9'),
     path('sketch/', views.sketch, name='sketch'),
+    path('gif_maker/',views.gif_maker,name='gif_maker'),
 ]
