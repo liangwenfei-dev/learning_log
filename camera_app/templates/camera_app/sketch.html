@@ -1,0 +1,26 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-dark text-white">
+            <h4 class="mb-0">🎨 照片艺术素描</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传一张照片，我们一键帮你转换成铅笔素描风。</p>
+            
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label fw-bold">上传您的照片：</label>
+                    <input class="form-control" type="file" name="photo" accept="image/*" required>
+                </div>
+                <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">⚡ 一键生成素描</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

@@ -7,4 +7,5 @@ urlpatterns = [
     path('', views.camera_home, name='home'),
     path('polaroid/', views.polaroid, name='polaroid'),
     path('grid9/', views.grid9, name='grid9'),
+    path('sketch/', views.sketch, name='sketch'),
 ]

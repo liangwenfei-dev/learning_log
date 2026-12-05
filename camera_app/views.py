@@ -7,6 +7,8 @@ import requests
 import os
 import zipfile
 from io import BytesIO
+import cv2
+import numpy as np
 
 @login_required
 def camera_home(request):
@@ -282,3 +284,37 @@ def grid9(request):
             return render(request, 'camera_app/grid9.html', {'error': f'处理失败：{str(e)}'})
 
     return render(request, 'camera_app/grid9.html')
+@login_required
+def sketch(request):
+    if request.method == 'POST':
+        photo_file = request.FILES.get('photo')
+        if not photo_file:
+            return render(request, 'camera_app/sketch.html', {'error': '请上传照片'})
+            
+        try:
+            # 1. 把上传的文件转成 OpenCV 能看懂的格式
+            file_bytes = np.frombuffer(photo_file.read(), np.uint8)
+            img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+            
+            # 2. 核心算法：把图像转成灰度图，然后进行“颜色减淡”混合
+            # 这个算法就是网上那些素描滤镜的底层原理
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            inverted = cv2.bitwise_not(gray)
+            blurred = cv2.GaussianBlur(inverted, (21, 21), 0)
+            inverted_blurred = cv2.bitwise_not(blurred)
+            
+            # 3. 颜色减淡混合，生成素描效果
+            sketch_img = cv2.divide(gray, inverted_blurred, scale=256.0)
+            
+            # 4. 把结果转回普通图片格式返回
+            _, buffer = cv2.imencode('.jpg', sketch_img)
+            
+            response = HttpResponse(buffer.tobytes(), content_type='image/jpeg')
+            response['Content-Disposition'] = 'attachment; filename="素描照.jpg"'
+            return response
+
+        except Exception as e:
+            print(f"====== 素描处理失败：{e} ======")
+            return render(request, 'camera_app/sketch.html', {'error': f'处理失败：{str(e)}'})
+
+    return render(request, 'camera_app/sketch.html')
