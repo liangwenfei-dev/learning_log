@@ -5,7 +5,8 @@ from PIL import Image, ImageOps, ImageDraw, ImageFont
 import io
 import requests
 import os
-
+import zipfile
+from io import BytesIO
 
 @login_required
 def camera_home(request):
@@ -225,3 +226,59 @@ def polaroid(request):
             return render(request, 'camera_app/polaroid.html', {'error': f'处理失败：{str(e)}'})
 
     return render(request, 'camera_app/polaroid.html')
+@login_required
+def grid9(request):
+    if request.method == 'POST':
+        photo_file = request.FILES.get('photo')
+        if not photo_file:
+            return render(request, 'camera_app/grid9.html', {'error': '请上传照片'})
+            
+        try:
+            # 1. 打开图片并裁剪成正方形
+            img = Image.open(photo_file)
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+                
+            size = min(img.size)
+            img = ImageOps.fit(img, (size, size), Image.Resampling.LANCZOS)
+            
+            # 2. 缩小一下图片（防止切出来 9 张图太大，1500 像素足够发朋友圈了）
+            img = img.resize((1500, 1500), Image.Resampling.LANCZOS)
+            
+            # 3. 准备打包成 ZIP
+            zip_buffer = BytesIO()
+            
+            with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+                # 4. 循环切割 9 次
+                for row in range(3):
+                    for col in range(3):
+                        # 计算每一块的坐标
+                        left = col * 500
+                        top = row * 500
+                        right = left + 500
+                        bottom = top + 500
+                        
+                        # 剪裁
+                        slice_img = img.crop((left, top, right, bottom))
+                        
+                        # 保存这一块到内存
+                        img_buffer = io.BytesIO()
+                        slice_img.save(img_buffer, format="JPEG", quality=95)
+                        img_buffer.seek(0)
+                        
+                        # 给它编个号（比如 1.jpg, 2.jpg ... 9.jpg）
+                        img_name = f"{row * 3 + col + 1}.jpg"
+                        zip_file.writestr(img_name, img_buffer.getvalue())
+                        
+            zip_buffer.seek(0)
+            
+            # 5. 返回 ZIP 文件
+            response = HttpResponse(zip_buffer.getvalue(), content_type='application/zip')
+            response['Content-Disposition'] = 'attachment; filename="九宫格.zip"'
+            return response
+
+        except Exception as e:
+            print(f"====== 九宫格处理失败：{e} ======")
+            return render(request, 'camera_app/grid9.html', {'error': f'处理失败：{str(e)}'})
+
+    return render(request, 'camera_app/grid9.html')
