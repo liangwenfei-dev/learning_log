@@ -17,13 +17,14 @@ def id_photo(request):
     if request.method == 'POST':
         photo_file = request.FILES.get('photo')
         bg_color = request.POST.get('bg_color', 'white')
+        size_type = request.POST.get('size_type', '1inch') # 接收尺寸
+        output_type = request.POST.get('output_type', 'pdf') # 接收格式
         
         if not photo_file:
             return render(request, 'camera_app/id_photo.html', {'error': '请上传照片'})
             
         try:
-            # 👇 把下面引号里的内容，换成你刚才在 remove.ac 复制的 API Key
-            API_KEY = "rac_live_b2affa679e4b6a71aa3dd93e35a3176b74c609729b411068" 
+            API_KEY = "rac_live_175fd02e940213ae17fb5e69919e52c4cd6893613c6ad501"
             
             # 发送请求给云端 AI 抠图
             response = requests.post(
@@ -34,22 +35,28 @@ def id_photo(request):
             )
             
             if response.status_code == requests.codes.ok:
-                # 接收云端抠好的透明背景图
                 output_img = Image.open(io.BytesIO(response.content))
                 
                 # 换背景色
                 bg_colors = {
                     'white': (255, 255, 255),
-                    'blue': (67, 142, 219),   # 标准证件照蓝
-                    'red': (255, 0, 0),       # 标准证件照红
+                    'blue': (67, 142, 219),
+                    'red': (255, 0, 0),
                 }
                 bg_rgb = bg_colors.get(bg_color, (255, 255, 255))
-                
                 background = Image.new("RGB", output_img.size, bg_rgb)
                 background.paste(output_img, (0, 0), output_img)
                 
-                # 居中裁剪成 1寸照比例 (295x413)
-                target_ratio = 295 / 413
+                # 👇 动态设置尺寸 (按 300 DPI 计算)
+                sizes = {
+                    '1inch': (295, 413),
+                    '2inch': (413, 579),
+                    'small_2inch': (390, 567)
+                }
+                target_w, target_h = sizes.get(size_type, (295, 413))
+                target_ratio = target_w / target_h
+                
+                # 居中裁剪
                 img_w, img_h = background.size
                 current_ratio = img_w / img_h
                 
@@ -62,30 +69,47 @@ def id_photo(request):
                     top = (img_h - new_h) // 2
                     background = background.crop((0, top, img_w, top + new_h))
                     
-                # 缩放并排版（2列 x 4行，共 8 张）
-                img = background.resize((295, 413), Image.Resampling.LANCZOS)
-                paper = Image.new("RGB", (1200, 1800), (255, 255, 255))
-                start_x = (1200 - (295 * 2 + 50)) // 2
-                start_y = (1800 - (413 * 4 + 50 * 3)) // 2
+                # 缩放到目标尺寸
+                final_img = background.resize((target_w, target_h), Image.Resampling.LANCZOS)
                 
-                for row in range(4):
-                    for col in range(2):
-                        x = start_x + col * (295 + 50)
-                        y = start_y + row * (413 + 50)
-                        paper.paste(img, (x, y))
-                        
-                # 导出 PDF
-                pdf_buffer = io.BytesIO()
-                paper.save(pdf_buffer, format="PDF", resolution=300)
-                pdf_buffer.seek(0)
+                # 👇 判断输出格式
+                if output_type == 'single_jpg':
+                    # 直接返回单张 JPG
+                    img_buffer = io.BytesIO()
+                    final_img.save(img_buffer, format="JPEG", quality=95)
+                    img_buffer.seek(0)
+                    
+                    response_file = HttpResponse(img_buffer.getvalue(), content_type='image/jpeg')
+                    response_file['Content-Disposition'] = 'attachment; filename="电子版证件照.jpg"'
+                    return response_file
                 
-                response_pdf = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-                response_pdf['Content-Disposition'] = 'attachment; filename="证件照_排版.pdf"'
-                return response_pdf
+                else: # pdf 排版
+                    # 6寸相纸排版 (1200x1800)
+                    paper = Image.new("RGB", (1200, 1800), (255, 255, 255))
+                    gap = 40 # 间距
+                    
+                    # 计算能排几行几列
+                    cols = 1200 // (target_w + gap)
+                    rows = 1800 // (target_h + gap)
+                    
+                    start_x = (1200 - (target_w * cols + gap * (cols - 1))) // 2
+                    start_y = (1800 - (target_h * rows + gap * (rows - 1))) // 2
+                    
+                    for r in range(rows):
+                        for c in range(cols):
+                            x = start_x + c * (target_w + gap)
+                            y = start_y + r * (target_h + gap)
+                            paper.paste(final_img, (x, y))
+                            
+                    pdf_buffer = io.BytesIO()
+                    paper.save(pdf_buffer, format="PDF", resolution=300)
+                    pdf_buffer.seek(0)
+                    
+                    response_file = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+                    response_file['Content-Disposition'] = 'attachment; filename="打印版证件照.pdf"'
+                    return response_file
                 
             else:
-                # 如果云端抠图失败
-                print("====== remove.ac 报错详情：", response.text) # 👈 加上这句
                 return render(request, 'camera_app/id_photo.html', {'error': f'AI 抠图失败，错误码：{response.status_code}'})
 
         except Exception as e:

@@ -7,42 +7,61 @@
             <h4 class="mb-0">📸 最美证件照制作</h4>
         </div>
         <div class="card-body">
-            <p>上传一张正面照（建议背景干净），我们帮你自动裁成一寸照并排版。</p>
+            <p class="text-muted">上传一张正面照（建议背景干净），我们帮你自动抠图换底色、裁切并排版。</p>
             
             {% if error %}
                 <div class="alert alert-danger">{{ error }}</div>
             {% endif %}
 
-            <!-- 👇 注意这里：必须有 enctype 和 method="post" -->
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
+                
+                <!-- 1. 上传照片 -->
                 <div class="mb-4">
                     <label class="form-label fw-bold">1. 上传您的照片：</label>
                     <input class="form-control" type="file" name="photo" accept="image/*" required>
                 </div>
 
+                <!-- 2. 选择背景颜色 -->
                 <div class="mb-4">
                     <label class="form-label fw-bold">2. 选择背景颜色：</label>
                     <div class="d-flex gap-3">
-                    <!-- 白色 -->
-                    <div class="flex-fill">
-                        <input type="radio" class="btn-check" name="bg_color" id="bg_white" value="white" checked>
-                        <label class="btn btn-outline-secondary w-100 py-2" for="bg_white">⚪ 白色</label>
-                    </div>
-                    <!-- 蓝色 -->
-                    <div class="flex-fill">
-                        <input type="radio" class="btn-check" name="bg_color" id="bg_blue" value="blue">
-                        <label class="btn btn-outline-primary w-100 py-2" for="bg_blue">🔵 蓝色</label>
-                    </div>
-                    <!-- 红色 -->
-                    <div class="flex-fill">
-                        <input type="radio" class="btn-check" name="bg_color" id="bg_red" value="red">
-                        <label class="btn btn-outline-danger w-100 py-2" for="bg_red">🔴 红色</label>
+                        <div class="flex-fill">
+                            <input type="radio" class="btn-check" name="bg_color" id="bg_white" value="white" checked>
+                            <label class="btn btn-outline-secondary w-100 py-2" for="bg_white">⚪ 白色</label>
+                        </div>
+                        <div class="flex-fill">
+                            <input type="radio" class="btn-check" name="bg_color" id="bg_blue" value="blue">
+                            <label class="btn btn-outline-primary w-100 py-2" for="bg_blue">🔵 蓝色</label>
+                        </div>
+                        <div class="flex-fill">
+                            <input type="radio" class="btn-check" name="bg_color" id="bg_red" value="red">
+                            <label class="btn btn-outline-danger w-100 py-2" for="bg_red">🔴 红色</label>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">⚡ 立即生成并下载 PDF</button>
+                <!-- 👇 3. 新加的：选择尺寸和输出格式 -->
+                <div class="row mb-4">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">3. 照片尺寸：</label>
+                        <select class="form-select" name="size_type">
+                            <option value="1inch" selected>一寸 (25x35mm)</option>
+                            <option value="2inch">二寸 (35x49mm)</option>
+                            <option value="small_2inch">小二寸 (33x48mm)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">4. 输出格式：</label>
+                        <select class="form-select" name="output_type">
+                            <option value="pdf" selected>打印版 PDF (排版在6寸相纸上)</option>
+                            <option value="single_jpg">单张电子版 (高清JPG)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 提交按钮 -->
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">⚡ 立即生成并下载</button>
             </form>
         </div>
     </div>
