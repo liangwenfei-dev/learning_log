@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from PIL import Image
+from PIL import Image, ImageOps, ImageDraw, ImageFont
 import io
 import requests
 import os
@@ -145,3 +145,83 @@ def id_photo(request):
             return render(request, 'camera_app/id_photo.html', {'error': f'处理失败：{str(e)}'})
 
     return render(request, 'camera_app/id_photo.html')
+
+@login_required
+def polaroid(request):
+    if request.method == 'POST':
+        photo_file = request.FILES.get('photo')
+        caption = request.POST.get('caption', '')
+        
+        if not photo_file:
+            return render(request, 'camera_app/polaroid.html', {'error': '请上传照片'})
+            
+        try:
+            # 1. 打开图片并转换为 RGB
+            img = Image.open(photo_file)
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+                
+            # 2. 居中裁剪成正方形 (800x800)
+            size = min(img.size)
+            img = ImageOps.fit(img, (size, size), Image.Resampling.LANCZOS)
+            img = img.resize((800, 800), Image.Resampling.LANCZOS)
+            
+            # 👇👇👇 新增：纯代码模拟复古胶片滤镜 👇👇👇
+            # 提取 RGB 通道
+            r, g, b = img.split()
+            # 红色通道调亮，蓝色通道调暗，模拟胶片泛黄感
+            r = r.point(lambda i: i * 1.1)
+            b = b.point(lambda i: i * 0.9)
+            img = Image.merge('RGB', (r, g, b))
+            
+            # 3. 画拍立得相框 (总宽 900，总高 1050)
+            paper_w = 900
+            paper_h = 1050
+            paper = Image.new("RGB", (paper_w, paper_h), (250, 250, 250)) # 稍微带点米色，更像相纸
+            
+            # 贴图
+            x_offset = (paper_w - 800) // 2
+            y_offset = 50
+            paper.paste(img, (x_offset, y_offset))
+            
+            # 4. 处理文字
+            draw = ImageDraw.Draw(paper)
+            
+            # 加载字体 (如果找不到黑体，就降级)
+            try:
+                font_main = ImageFont.truetype("C:/Windows/Fonts/simhei.ttf", 50)
+                font_sub = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 35) # 英文日期用 Arial
+            except:
+                font_main = ImageFont.load_default()
+                font_sub = ImageFont.load_default()
+            
+            # 画主标题（用户输入的）
+            if caption:
+                text_bbox = draw.textbbox((0, 0), caption, font=font_main)
+                text_w = text_bbox[2] - text_bbox[0]
+                # 文字居中，往稍微靠上的位置画
+                draw.text(((paper_w - text_w) // 2, 870), caption, font=font_main, fill=(40, 40, 40))
+            
+            # 画英文小字和日期（给空白处加点逼格）
+            import datetime
+            today = datetime.datetime.now().strftime("%b. %d, %Y") # 比如 Dec. 05, 2026
+            date_text = f"MEMORIES - {today}"
+            
+            date_bbox = draw.textbbox((0, 0), date_text, font=font_sub)
+            date_w = date_bbox[2] - date_bbox[0]
+            draw.text(((paper_w - date_w) // 2, 960), date_text, font=font_sub, fill=(150, 150, 150))
+                
+            # 5. 返回生成的图片
+            img_buffer = io.BytesIO()
+            paper.save(img_buffer, format="JPEG", quality=95)
+            img_buffer.seek(0)
+            
+            response = HttpResponse(img_buffer.getvalue(), content_type='image/jpeg')
+            response['Content-Disposition'] = 'attachment; filename="复古拍立得.jpg"'
+            return response
+
+        except Exception as e:
+            print(f"====== 拍立得处理失败：{e} ======")
+            return render(request, 'camera_app/polaroid.html', {'error': f'处理失败：{str(e)}'})
+
+    return render(request, 'camera_app/polaroid.html')

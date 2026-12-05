@@ -1,0 +1,32 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-warning text-white">
+            <h4 class="mb-0">🎞️ 复古拍立得制作</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传一张照片，一键生成带日期水印的复古拍立得风格图片。</p>
+            
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label fw-bold">上传您的照片：</label>
+                    <input class="form-control" type="file" name="photo" accept="image/*" required>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">底部手写文字（可选）：</label>
+                    <input type="text" class="form-control" name="caption" placeholder="例如：2026 年冬天的第一场雪" maxlength="30">
+                </div>
+
+                <button type="submit" class="btn btn-warning text-white w-100 py-2 fw-bold">⚡ 生成拍立得并下载</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

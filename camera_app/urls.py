@@ -5,4 +5,5 @@ app_name = 'camera_app'
 urlpatterns = [
     path('id_photo/', views.id_photo, name='id_photo'),
     path('', views.camera_home, name='home'),
+    path('polaroid/', views.polaroid, name='polaroid'),
 ]
