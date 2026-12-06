@@ -30,5 +30,7 @@ urlpatterns = [
     path('tools/split_pdf/',views.split_image_to_pdf,name='split_pdf'),
     path('tools/', views.toolbox, name='toolbox'),
     path('tools/convert_to_pdf/', views.convert_to_pdf, name='convert_to_pdf'),
+    path('tools/merge_pdf/', views.merge_pdf, name='merge_pdf'),
+    path('tools/clean_paper/', views.clean_paper, name='clean_paper'),
     path('tools/split_pdf_file/', views.split_pdf_file, name='split_pdf_file')
 ]

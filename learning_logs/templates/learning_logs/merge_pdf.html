@@ -1,0 +1,26 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">📚 PDF 批量合并</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">上传多个 PDF 文件，系统会按你选择的顺序将它们合并成一个 PDF。</p>
+            
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label fw-bold">选择多个 PDF 文件（可多选）：</label>
+                    <input class="form-control" type="file" name="pdf_files" accept=".pdf" multiple required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">⚡ 一键合并并下载</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}

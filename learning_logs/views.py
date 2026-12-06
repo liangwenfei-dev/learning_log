@@ -27,6 +27,9 @@ from reportlab.lib.utils import ImageReader
 import subprocess
 import tempfile
 import os
+import numpy as np
+import cv2
+from pypdf import PdfWriter
 @login_required
 def index(request):
     return render(request, 'learning_logs/index.html')
@@ -454,3 +457,64 @@ def convert_to_pdf(request):
             return render(request, 'learning_logs/convert_to_pdf.html', {'error': f'转换失败: {str(e)}'})
             
     return HttpResponse("不支持的请求方法", status=405)
+@login_required
+def merge_pdf(request):
+    if request.method == 'POST':
+        # 获取上传的多个文件
+        pdf_files = request.FILES.getlist('pdf_files')
+        if not pdf_files:
+            return render(request, 'learning_logs/merge_pdf.html', {'error': '请至少上传一个 PDF 文件'})
+            
+        try:
+            # 用 PdfWriter 代替 PdfMerger
+            merger = PdfWriter()
+            
+            for pdf in pdf_files:
+                merger.append(pdf)
+                
+            pdf_buffer = io.BytesIO()
+            merger.write(pdf_buffer)
+            merger.close()
+            pdf_buffer.seek(0)
+            
+            response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+            response['Content-Disposition'] = 'attachment; filename="合并后的文件.pdf"'
+            return response
+            
+        except Exception as e:
+            print(f"====== 合并 PDF 失败：{e} ======")
+            return render(request, 'learning_logs/merge_pdf.html', {'error': f'合并失败：{str(e)}'})
+
+    return render(request, 'learning_logs/merge_pdf.html')
+@login_required
+def clean_paper(request):
+    if request.method == 'POST':
+        photo_file = request.FILES.get('paper_image')
+        if not photo_file:
+            return render(request, 'learning_logs/clean_paper.html', {'error': '请上传照片'})
+            
+        try:
+            # 1. 转成 OpenCV 格式
+            file_bytes = np.frombuffer(photo_file.read(), np.uint8)
+            img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+            
+                        # 1. 转灰度图
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            
+            blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+            
+            # 3. 使用 OTSU 自动阈值算法（专治灰蒙蒙的照片，自动分出黑白）
+            _, result = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            
+            # 4. 转回 JPG 返回
+            _, buffer = cv2.imencode('.jpg', result)
+            
+            response = HttpResponse(buffer.tobytes(), content_type='image/jpeg')
+            response['Content-Disposition'] = 'attachment; filename="去手写试卷.jpg"'
+            return response
+            
+        except Exception as e:
+            print(f"====== 去手写处理失败：{e} ======")
+            return render(request, 'learning_logs/clean_paper.html', {'error': f'处理失败：{str(e)}'})
+
+    return render(request, 'learning_logs/clean_paper.html')

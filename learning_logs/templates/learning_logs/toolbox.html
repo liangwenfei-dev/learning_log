@@ -34,7 +34,28 @@
                 </div>
             </div>
         </div>
-
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">试卷扫描增强（黑白去阴影）</h5>
+                    <p class="card-text text-muted">把写满答案的试卷变成崭新的空白卷，方便重新打印。</p>
+                    <a href="{% url 'learning_logs:clean_paper' %}" class="btn btn-warning text-white">去使用</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📚 PDF 批量合并</h5>
+                    <p class="card-text text-muted">把多个 PDF 文件按顺序合并成一个，方便一次性打印。</p>
+                    <a href="{% url 'learning_logs:merge_pdf' %}" class="btn btn-primary">去使用</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
         <!-- 卡片3：更多工具开发中 -->
         <div class="col-md-4 mb-4">
             <div class="card shadow-sm h-100 bg-light">
