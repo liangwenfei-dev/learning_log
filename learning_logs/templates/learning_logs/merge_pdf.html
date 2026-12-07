@@ -16,7 +16,7 @@
                 {% csrf_token %}
                 <div class="mb-4">
                     <label class="form-label fw-bold">选择多个 PDF 文件（可多选）：</label>
-                    <input class="form-control" type="file" name="pdf_files" accept=".pdf" multiple required>
+                    <input class="form-control" type="file" id="image" name="image" accept="image/*" required>
                 </div>
                 <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">⚡ 一键合并并下载</button>
             </form>

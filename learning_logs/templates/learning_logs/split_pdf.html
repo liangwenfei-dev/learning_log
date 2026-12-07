@@ -10,7 +10,7 @@
             {% if error %}
                 <div class="alert alert-danger">{{ error}}</div>
             {% endif %}
-            <form method="post" enctype="multipart/form-data">
+            <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').innerHTML = '⏳ 正在切割中...'; this.querySelector('button').disabled = true;">
                 {% csrf_token %}
                 <div class="mb-3">
                     <label for="image" class="form-label">选择图片文件:</label>

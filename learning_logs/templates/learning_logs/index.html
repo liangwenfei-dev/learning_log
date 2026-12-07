@@ -8,32 +8,39 @@
     </div>
 
     <!-- 极简功能列表 -->
-    <div class="list-group shadow-sm">
+        <!-- 极简功能列表 -->
+    <div class="d-flex flex-column gap-3">
         <!-- 工具 -->
-        <a href="{% url 'learning_logs:toolbox' %}" class="list-group-item list-group-item-action py-4 d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-1 fw-bold">🧰 实用工具箱</h5>
-                <small class="text-muted">长图切A4、PDF切A4、Office转PDF，搞定各种打印难题。</small>
+        <a href="{% url 'learning_logs:toolbox' %}" class="card text-decoration-none p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1 fw-bold text-dark">🧰 实用工具箱</h5>
+                    <small class="text-muted">长图切A4、PDF切A4、Office转PDF，搞定各种打印难题。</small>
+                </div>
+                <span class="btn btn-primary rounded-pill px-4">进入</span>
             </div>
-            <span class="badge bg-primary rounded-pill">进入</span>
         </a>
 
-        <!-- 照相馆 (这个先直接跳过去，以后如果你做收纳了再改) -->
-        <a href="{% url 'camera_app:id_photo' %}" class="list-group-item list-group-item-action py-4 d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-1 fw-bold">📷 照相馆</h5>
-                <small class="text-muted">最美证件照、复古拍立得、九宫格、艺术素描。</small>
+        <!-- 照相馆 -->
+        <a href="{% url 'camera_app:id_photo' %}" class="card text-decoration-none p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1 fw-bold text-dark">📷 照相馆</h5>
+                    <small class="text-muted">最美证件照、复古拍立得、九宫格、艺术素描。</small>
+                </div>
+                <span class="btn btn-primary rounded-pill px-4">进入</span>
             </div>
-            <span class="badge bg-primary rounded-pill">进入</span>
         </a>
 
         <!-- 私人笔记 -->
-        <a href="{% url 'learning_logs:my_notes' %}" class="list-group-item list-group-item-action py-4 d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-1 fw-bold">📝 我的私人笔记</h5>
-                <small class="text-muted">记录每一次成长，你的专属学习空间。</small>
+        <a href="{% url 'learning_logs:my_notes' %}" class="card text-decoration-none p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1 fw-bold text-dark">📝 我的私人笔记</h5>
+                    <small class="text-muted">记录每一次成长，你的专属学习空间。</small>
+                </div>
+                <span class="btn btn-primary rounded-pill px-4">进入</span>
             </div>
-            <span class="badge bg-primary rounded-pill">进入</span>
         </a>
     </div>
 </div>

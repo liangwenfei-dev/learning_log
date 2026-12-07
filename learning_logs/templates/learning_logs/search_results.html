@@ -1,0 +1,23 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div class="container mt-5" style="max-width: 800px;">
+    <h3 class="mb-4">🔍 搜索结果："{{ search_query }}"</h3>
+    
+    {% if topics %}
+        <div class="list-group shadow-sm">
+            {% for topic in topics %}
+                <a href="{% url 'learning_logs:topic' topic.id %}" class="list-group-item list-group-item-action p-4">
+                    <h5 class="mb-1">{{ topic.text }}</h5>
+                    <small class="text-muted">点击查看笔记</small>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info mt-4">没有找到包含 "{{ search_query }}" 的主题。</div>
+    {% endif %}
+    
+    <div class="mt-4">
+        <a href="{% url 'learning_logs:index' %}" class="btn btn-outline-secondary">⬅️ 返回主页</a>
+    </div>
+</div>
+{% endblock content %}

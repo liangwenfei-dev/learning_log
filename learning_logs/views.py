@@ -52,7 +52,21 @@ class MyNotesView(LoginRequiredMixin,ListView):
         context = super().get_context_data(**kwargs)
         context['search_query'] = self.request.GET.get('q','').strip()
         return context
+@login_required
+def search_results(request):
+    search_query = request.GET.get('q', '').strip()
+    topics = Topic.objects.filter(owner=request.user, is_deleted=False).order_by('-date_added')
     
+    if search_query:
+        topics = topics.filter(
+            Q(text__icontains=search_query) | 
+            Q(entry__text__icontains=search_query, entry__is_deleted=False)
+        ).distinct()
+        
+    return render(request, 'learning_logs/search_results.html', {
+        'topics': topics,
+        'search_query': search_query
+    })
     
 class TopicDetailView(LoginRequiredMixin,DetailView):
     model = Topic

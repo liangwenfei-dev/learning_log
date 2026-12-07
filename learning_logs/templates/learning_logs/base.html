@@ -10,39 +10,78 @@
     {% bootstrap_css %}
     {% bootstrap_javascript %}
 
-    <style>
-        .animated-card {
-            transition: all 0.4s ease-out;
-        }
-        /* 用户悬浮卡片容器 */
-        .avatar-wrap {
-            position: relative;
-            display: inline-block;
-        }
-        /* 自定义悬浮卡片 */
-        .user-popup-card {
-            position: absolute;
-            top: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            margin-top: 12px;
-            width: 220px;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-            z-index: 1060;
-            display: none;
-        }
-        /* 暗黑模式适配卡片 */
-        [data-bs-theme="dark"] .user-popup-card {
-            background-color: #2b3035;
-            color: #dee2e6;
-        }
-        [data-bs-theme="light"] .user-popup-card {
-            background-color: #fff;
-            color: #212529;
-        }
-    </style>
+
+
+<style>
+    /* 你原来有的 */
+    .animated-card {
+        transition: all 0.4s ease-out;
+    }
+    .avatar-wrap {
+        position: relative;
+        display: inline-block;
+    }
+    .user-popup-card {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        margin-top: 12px;
+        width: 220px;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        z-index: 1060;
+        display: none;
+    }
+    [data-bs-theme="dark"] .user-popup-card {
+        background-color: #2b3035;
+        color: #dee2e6;
+    }
+    [data-bs-theme="light"] .user-popup-card {
+        background-color: #fff;
+        color: #212529;
+    }
+
+    /* 👇 你刚才新加的那些，必须放在这里面！ */
+    
+    /* 给所有卡片加上高级的阴影和圆角 */
+    .card {
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+        transition: all 0.3s ease;
+    }
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 32px rgba(0,0,0,0.1);
+    }
+
+    /* 拯救丑陋的文件上传框，变成虚线拖拽区 */
+    .form-control[type="file"] {
+        padding: 2rem;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        background-color: #f8fafc;
+        cursor: pointer;
+    }
+    .form-control[type="file"]:hover {
+        border-color: #3b82f6;
+        background-color: #eff6ff;
+    }
+
+    /* 把按钮变成高级质感 */
+    .btn-primary {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+    }
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    }
+</style>
     <!-- PWA 魔法代码 -->
 <link rel="manifest" href="{% static 'manifest.json' %}">
 <meta name="theme-color" content="#4a90d9">
@@ -103,7 +142,7 @@
 
                 <!-- 搜索框 + 联想下拉 -->
                 <div class="position-relative me-3">
-                    <form class="d-flex" action="{% url 'learning_logs:index' %}" method="get" id="search-form">
+                    <form class="d-flex" action="{% url 'learning_logs:search_results' %}" method="get" id="search-form">
                         <input class="form-control me-2" type="search" name="q" id="search-input" placeholder="搜索我的主题..."
                             aria-label="Search" style="width: 200px;" value="{{ request.GET.q }}" autocomplete="off">
                         <button class="btn btn-outline-success text-nowrap" type="submit">搜索</button>
@@ -141,7 +180,7 @@
                                     {% if user.profile.bio %}{{ user.profile.bio }}{% else %}这个人很神秘，什么都没写~{% endif %}
                                 </div>
                                 <a href="{% url 'learning_logs:profile_edit' %}" class="btn btn-primary btn-sm">编辑资料</a>
-                                <a href="{% url 'accounts:password_change' %}" class="btn btn-lutline-secondary btn-sm mt-2">修改密码</a>
+                                <a href="{% url 'accounts:password_change' %}" class="btn btn-outline-secondary btn-sm mt-2">修改密码</a>
                             </div>
                         </span>
                     </li>
@@ -279,5 +318,7 @@
             });
         });
     </script>
+    
+    
 </body>
 </html>
