@@ -1,22 +1,14 @@
+import os
+import requests
+import base64
+import cv2
+import io
+import numpy as np
+from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageEnhance, ImageFilter
+from io import BytesIO 
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from PIL import Image, ImageOps, ImageDraw, ImageFont
-import io
-import requests
-import os
-import zipfile
-from io import BytesIO
-import cv2
-import numpy as np
-import math
-import random
-
-@login_required
-def camera_home(request):
-    return render(request,'camera_app/home.html')
-
-from rembg import remove
 
 @login_required
 def id_photo(request):
@@ -30,80 +22,86 @@ def id_photo(request):
             return render(request, 'camera_app/id_photo.html', {'error': '请上传照片'})
             
         try:
-            # 默认标记：是否成功使用了 AI 抠图
-            use_ai = True
-            ai_error_msg = ""
+            use_ai = False
+            output_img = None
             
-            # --- 尝试请求云端 AI ---
-            API_KEY = os.getenv("REMOVE_AC_API_KEY")
-            print("====== 读到的Key是：", repr(API_KEY))
+            # 🌟 直接把原图读成 PIL 的 RGBA 格式
+            photo_file.seek(0)
+            original_img = Image.open(photo_file).convert("RGBA")
             
-            # 如果没配 Key，直接跳过 AI
-            if not API_KEY:
-                use_ai = False
-                ai_error_msg = "未配置 API Key，已切换为普通裁剪。"
-            else:
-                try:
-                    response = requests.post(
-                        'https://remove.ac/v1.0/removebg',
-                        files={'image_file': photo_file},
-                        data={'size': 'auto'},
-                        headers={'X-Api-Key': API_KEY},
-                        timeout=10 # 加个超时，超过10秒连不上就算了，别死等
-                    )
-                    
-                    if response.status_code == 200:
-                        # 接收云端抠好的透明背景图
-                        output_img = Image.open(io.BytesIO(response.content))
-                    else:
-                        # AI 接口报错（502、额度用完等）
-                        use_ai = False
-                        ai_error_msg = f"AI 接口繁忙(错误码:{response.status_code})，已自动切换为普通裁剪。"
-                        # 如果 AI 失败，重新读取原图作为底图
-                        photo_file.seek(0)
-                        output_img = Image.open(photo_file)
-                        if output_img.mode in ("RGBA", "P"):
-                            output_img = output_img.convert("RGB")
-                            
-                except Exception as e:
-                    # 网络断掉、超时等严重错误
-                    use_ai = False
-                    ai_error_msg = "网络连接失败，已自动切换为普通裁剪。"
-                    photo_file.seek(0)
-                    output_img = Image.open(photo_file)
-                    if output_img.mode in ("RGBA", "P"):
-                        output_img = output_img.convert("RGB")
+            BAIDU_API_KEY = os.getenv("BAIDU_API_KEY")
+            BAIDU_SECRET_KEY = os.getenv("BAIDU_SECRET_KEY")
+            
+            if BAIDU_API_KEY and BAIDU_SECRET_KEY:
+                token_url = "https://aip.baidubce.com/oauth/2.0/token"
+                token_params = {
+                    "grant_type": "client_credentials",
+                    "client_id": BAIDU_API_KEY,
+                    "client_secret": BAIDU_SECRET_KEY
+                }
+                token_res = requests.post(token_url, params=token_params)
+                access_token = token_res.json().get("access_token")
 
-            # --- 下面是通用的：换底色、裁剪、缩放、输出 ---
-            bg_colors = {
-                'white': (255, 255, 255),
-                'blue': (67, 142, 219),
-                'red': (255, 0, 0),
-            }
+                if access_token:
+                    # 1. 给百度压缩图片
+                    img_for_baidu = original_img.copy()
+                    if img_for_baidu.width > 2000 or img_for_baidu.height > 2000:
+                        img_for_baidu.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
+                    
+                    compressed_buffer = BytesIO()
+                    img_for_baidu.convert("RGB").save(compressed_buffer, format="JPEG", quality=90)
+                    
+                    segment_url = f"https://aip.baidubce.com/rest/2.0/image-classify/v1/body_seg?access_token={access_token}"
+                    headers = {'Content-Type': 'application/x-www-form-urlencoded'}
+                    img_base64 = base64.b64encode(compressed_buffer.getvalue()).decode('utf-8')
+                    data = {'image': img_base64, 'type': 'foreground'}
+
+                    response = requests.post(segment_url, headers=headers, data=data)
+                    res_json = response.json()
+
+                    if 'foreground' in res_json:
+                        # 2. 解析百度返回的黑白蒙版
+                        fg_bytes = base64.b64decode(res_json['foreground'])
+                        mask = Image.open(BytesIO(fg_bytes)).convert("L").resize(original_img.size)
+                        
+                        # 3. 蒙版反色（黑底白人 -> 白底黑人）
+                        mask = ImageOps.invert(mask)
+                        
+                        # 4. 给蒙版加一点高斯模糊（羽化边缘，去锯齿）
+                        mask = mask.filter(ImageFilter.GaussianBlur(radius=1))
+                        
+                        # 5. 把原图变成透明底图
+                        output_img = original_img.copy()
+                        # 防止原图背景颜色透出，先把原图稍微调亮一点
+                        output_img = ImageEnhance.Brightness(output_img).enhance(1.1) 
+                        output_img.putalpha(mask)
+                        use_ai = True
+                    else:
+                        print("百度抠图失败：", res_json)
+
+            if not use_ai or output_img is None:
+                output_img = original_img
+
+            # 换底色
+            bg_colors = {'white': (255, 255, 255), 'blue': (67, 142, 219), 'red': (255, 0, 0)}
             bg_rgb = bg_colors.get(bg_color, (255, 255, 255))
             
-            # 如果用了 AI，底层是透明的，需要垫背景板
             if use_ai:
+                # 用 PIL 原生方式在底色上贴透明人像，颜色绝不会错
                 background = Image.new("RGB", output_img.size, bg_rgb)
-                background.paste(output_img, (0, 0), output_img)
+                background.paste(output_img, (0, 0), output_img.split()[-1])
             else:
-                # 如果没用 AI（降级模式），就是原图硬裁，没法完美换背景
-                background = output_img.copy()
+                background = output_img.convert("RGB")
+            
+            # ... 下面的裁剪、缩放、排版、输出 PDF 代码全都不变 ...
 
-            # 动态设置尺寸 (按 300 DPI 计算)
-            sizes = {
-                '1inch': (295, 413),
-                '2inch': (413, 579),
-                'small_2inch': (390, 567)
-            }
-            target_w, target_h = sizes.get(size_type, (295, 413))
+            # 裁剪和排版逻辑
+            sizes = {'1inch': (295, 413), '2inch': (413, 579), 'small_2inch': (390, 567)}
+            target_w, target_h = sizes[size_type]
             target_ratio = target_w / target_h
             
-            # 居中裁剪
             img_w, img_h = background.size
-            current_ratio = img_w / img_h
-            
-            if current_ratio > target_ratio:
+            if img_w / img_h > target_ratio:
                 new_w = int(img_h * target_ratio)
                 left = (img_w - new_w) // 2
                 background = background.crop((left, 0, left + new_w, img_h))
@@ -112,19 +110,16 @@ def id_photo(request):
                 top = (img_h - new_h) // 2
                 background = background.crop((0, top, img_w, top + new_h))
                 
-            # 缩放到目标尺寸
             final_img = background.resize((target_w, target_h), Image.Resampling.LANCZOS)
             
-            # 判断输出格式
             if output_type == 'single_jpg':
-                img_buffer = io.BytesIO()
+                img_buffer = BytesIO()
                 final_img.save(img_buffer, format="JPEG", quality=95)
                 img_buffer.seek(0)
-                response_file = HttpResponse(img_buffer.getvalue(), content_type='image/jpeg')
-                response_file['Content-Disposition'] = 'attachment; filename="电子版证件照.jpg"'
-                return response_file
+                res = HttpResponse(img_buffer.getvalue(), content_type='image/jpeg')
+                res['Content-Disposition'] = 'attachment; filename="电子版证件照.jpg"'
+                return res
             else:
-                # 6寸相纸排版 (1200x1800)
                 paper = Image.new("RGB", (1200, 1800), (255, 255, 255))
                 gap = 40
                 cols = 1200 // (target_w + gap)
@@ -138,19 +133,18 @@ def id_photo(request):
                         y = start_y + r * (target_h + gap)
                         paper.paste(final_img, (x, y))
                         
-                pdf_buffer = io.BytesIO()
+                pdf_buffer = BytesIO()
                 paper.save(pdf_buffer, format="PDF", resolution=300)
                 pdf_buffer.seek(0)
-                response_file = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-                response_file['Content-Disposition'] = 'attachment; filename="打印版证件照.pdf"'
-                return response_file
+                res = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+                res['Content-Disposition'] = 'attachment; filename="打印版证件照.pdf"'
+                return res
 
         except Exception as e:
-            print(f"====== 处理失败：{e} ======")
-            return render(request, 'camera_app/id_photo.html', {'error': f'处理失败：{str(e)}'})
+            print(f"====== 报错了：{e} ======")
+            raise e
 
     return render(request, 'camera_app/id_photo.html')
-
 @login_required
 def polaroid(request):
     if request.method == 'POST':
@@ -396,3 +390,6 @@ def gif_maker(request):
             return render(request, 'camera_app/gif_maker.html', {'error': f'处理失败：{str(e)}'})
 
     return render(request, 'camera_app/gif_maker.html')
+@login_required
+def camera_home(request):
+    return render(request, 'camera_app/home.html')
